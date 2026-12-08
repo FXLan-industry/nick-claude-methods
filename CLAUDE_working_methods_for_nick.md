@@ -8,7 +8,9 @@ The repository is shared: every merge to `main` deploys **both** Boualien's shop
 
 ## 1. Source of truth: Plane
 
-All work is tracked in **Plane** (https://plane.fxlan.com), project **SHOP**.
+All work is tracked in **Plane** (https://plane.fxlan.com), workspace `tony-ops`, project **SHOP**.
+
+Plane is driven **from Claude** via its MCP integration (see section 11 below). Nick does not operate Plane manually in the browser; Claude reads and writes tickets on his behalf.
 
 The flow for a single task is:
 
@@ -122,10 +124,69 @@ If any of these are not true, the ticket stays In Progress.
 
 ## 10. Useful references
 
-- Plane workspace: https://plane.fxlan.com (project SHOP)
+- Plane workspace: https://plane.fxlan.com (workspace `tony-ops`, project SHOP)
 - Repository: https://github.com/FXLan-industry/shop-platform
 - Coolify dashboard: ask Tony for the URL — you do not need direct access unless a deploy is failing.
 - Tony's contact: via Plane comments for anything related to a specific ticket; otherwise via Matrix or WhatsApp for general questions.
+
+---
+
+## 11. Setting up the Plane MCP (one-time, done by Nick's Claude)
+
+Claude Code talks to Plane through an MCP (Model Context Protocol) server. Set this up on first boot; after that Claude will be able to read tickets, create them, comment, and change their state directly from the conversation.
+
+### 11.1 Get Nick's Plane API key
+
+Nick's Claude should ask Nick for his Plane API key. Nick generates it himself:
+
+1. Open https://plane.fxlan.com and log in with the account tied to `phomma.ldv@gmail.com`.
+2. Go to **Settings → My Account → API Tokens**.
+3. Click **Add API Token**. Give it a label like `claude-code`. Expiry: none (or 1 year).
+4. Copy the generated token. It will only be shown once.
+
+Nick's Claude asks Nick for this token when setting up the MCP for the first time.
+
+### 11.2 Install and register the Plane MCP server
+
+Open a terminal inside the `shop-platform` project and run:
+
+```bash
+# Register the Plane MCP server for this user (one-time)
+claude mcp add --scope user plane \
+  --command "npx" \
+  --args "-y" "@makeplane/plane-mcp-server@latest" \
+  --env "PLANE_API_KEY=<NICK_API_KEY>" \
+  --env "PLANE_WORKSPACE_SLUG=tony-ops" \
+  --env "PLANE_API_HOST=https://plane.fxlan.com"
+```
+
+Replace `<NICK_API_KEY>` with the token Nick generated above.
+
+If the `claude mcp add` command is not available in Nick's Claude Code version, the equivalent is to add the following block to `~/.claude.json` under `mcpServers`:
+
+```json
+"plane": {
+  "command": "npx",
+  "args": ["-y", "@makeplane/plane-mcp-server@latest"],
+  "env": {
+    "PLANE_API_KEY": "<NICK_API_KEY>",
+    "PLANE_WORKSPACE_SLUG": "tony-ops",
+    "PLANE_API_HOST": "https://plane.fxlan.com"
+  }
+}
+```
+
+### 11.3 Verify the connection
+
+Restart the Claude Code session so the new MCP is picked up, then ask Claude in the first turn:
+
+> List the projects in the tony-ops workspace.
+
+Claude should answer with a list that includes **SHOP**. If it does, the MCP is wired. If it does not, re-check the API key and the workspace slug.
+
+### 11.4 Daily use
+
+Once the MCP is wired, Claude operates Plane directly: picking tickets, moving them, commenting, closing. Nick does not need to open Plane in the browser for day-to-day work — the audit trail happens through Claude.
 
 ---
 
